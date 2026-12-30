@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 import cv2
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
@@ -352,10 +353,13 @@ def _extract_room_polygons(
             y=round(cent_ft.y * pixels_per_foot + height_px * 0.5, 1),
         )
 
-        # Check if an explicit PDF room title lies inside this room
+        # Check if an explicit PDF room title lies inside this room; also refine room category from title
         custom_name = _find_custom_room_title(comp_u8, text_hints)
         if custom_name:
             display_name = custom_name
+            inferred_cid = _infer_category_from_title(custom_name)
+            if inferred_cid is not None:
+                cat, _, color_hex = ROOM_CATEGORY_META[inferred_cid]
         else:
             category_counts[cat] = category_counts.get(cat, 0) + 1
             count = category_counts[cat]
@@ -384,15 +388,36 @@ def _extract_room_polygons(
     return rooms
 
 
+_DIM_PATTERN = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:'|\"|ft|m)?\s*[x×]\s*\d+(?:\.\d+)?\s*(?:'|\"|ft|m)?",
+    re.IGNORECASE,
+)
+
+
 def _find_custom_room_title(comp_u8: np.ndarray, text_hints: list[TextLabelHint]) -> str | None:
     h, w = comp_u8.shape
     for hint in text_hints:
         ix, iy = int(round(hint.x_px)), int(round(hint.y_px))
         if 0 <= ix < w and 0 <= iy < h and comp_u8[iy, ix] > 0:
-            # Strip trailing dimension lines if bundled in same PDF text block
-            first_line = hint.text.split("\n")[0].strip()
-            # Ignore pure dimension strings like "12' x 14'"
-            if any(ch.isalpha() for ch in first_line) and "x" not in first_line.lower()[:4]:
-                if len(first_line) <= 28:
-                    return first_line
+            cleaned = _DIM_PATTERN.sub("", hint.text)
+            cleaned = " ".join(cleaned.replace("\n", " ").split()).strip(" -·|'\"")
+            if cleaned and any(ch.isalpha() for ch in cleaned) and len(cleaned) <= 28:
+                return cleaned
+    return None
+
+
+def _infer_category_from_title(title: str) -> int | None:
+    low = title.lower()
+    mapping: list[tuple[tuple[str, ...], int]] = [
+        (("living", "lounge", "family", "great room", "studio"), 4),
+        (("bed", "master", "primary", "guest", "nursery"), 5),
+        (("kitchen", "dining", "pantry"), 6),
+        (("bath", "wc", "toilet", "powder", "restroom", "ensuite"), 7),
+        (("hall", "foyer", "entry", "corridor", "lobby"), 8),
+        (("closet", "storage", "laundry", "utility", "wardrobe"), 9),
+        (("balcony", "patio", "terrace", "deck", "porch"), 10),
+    ]
+    for keys, cid in mapping:
+        if any(k in low for k in keys):
+            return cid
     return None

@@ -43,14 +43,16 @@ def load_floorplan_bytes(file_bytes: bytes, filename: str, max_dim: int = 1200) 
         pix = page.get_pixmap(matrix=mat, alpha=False)
         img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3).copy()
 
-        # Extract embedded text blocks for exact room naming & scale clues
-        blocks = page.get_text("blocks")
-        for b in blocks:
-            if len(b) >= 5 and isinstance(b[4], str):
-                txt = " ".join(b[4].strip().split())
-                if txt:
-                    cx = ((b[0] + b[2]) * 0.5) * zoom
-                    cy = ((b[1] + b[3]) * 0.5) * zoom
+        # Extract individual text lines (not merged multi-room blocks) for exact room naming
+        text_dict = page.get_text("dict")
+        for b in text_dict.get("blocks", []):
+            for line in b.get("lines", []):
+                txt = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+                txt = " ".join(txt.split())
+                if txt and "bbox" in line:
+                    x0, y0, x1, y1 = line["bbox"]
+                    cx = ((x0 + x1) * 0.5) * zoom
+                    cy = ((y0 + y1) * 0.5) * zoom
                     text_hints.append(TextLabelHint(text=txt, x_px=float(cx), y_px=float(cy)))
         doc.close()
     else:

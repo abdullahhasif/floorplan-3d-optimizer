@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 import numpy as np
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import Polygon as ShapelyPolygon
 import trimesh
 
 from .models import OpeningItem, RoomPolygon, WallSegment
@@ -353,40 +355,63 @@ def _extrude_2d_polygon_y(
     if len(clean) < 3:
         return None
 
-    # Ensure positive signed area in XZ (counter-clockwise in X-right, Z-down 2D coordinates)
-    signed_area = 0.0
-    n = len(clean)
-    for i in range(n):
-        x0, z0 = clean[i]
-        x1, z1 = clean[(i + 1) % n]
-        signed_area += x0 * z1 - x1 * z0
-    if signed_area < 0:
-        clean.reverse()
+    poly = ShapelyPolygon(clean)
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    if poly.is_empty:
+        return None
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda g: g.area)
 
-    tris = _ear_clip_triangulate(clean)
-    if not tris:
+    tri_collection = constrained_delaunay_triangles(poly)
+    tri_polys = [
+        g for g in tri_collection.geoms
+        if g.geom_type == "Polygon" and poly.contains(g.representative_point())
+    ]
+    if not tri_polys:
         return None
 
-    n = len(clean)
-    verts = np.zeros((n * 2, 3), dtype=np.float64)
-    for i, (x, z) in enumerate(clean):
-        verts[i] = [x, y_bottom, z]
-        verts[i + n] = [x, y_top, z]
+    verts_list: list[list[float]] = []
+    faces_list: list[list[int]] = []
 
-    faces: list[list[int]] = []
-    for a, b, c in tris:
-        # Top face (+Y normal: in X-right, Y-up, Z-down, positive XZ signed area gives (b-a)x(c-a) pointing -Y, so reverse to [a+n, c+n, b+n])
-        faces.append([a + n, c + n, b + n])
-        # Bottom face (-Y normal)
-        faces.append([a, b, c])
+    for tri in tri_polys:
+        coords = list(tri.exterior.coords)[:3]
+        if len(coords) < 3:
+            continue
+        (x0, z0), (x1, z1), (x2, z2) = coords
+        # Ensure positive 2D signed area in XZ so top face normal points +Y cleanly
+        signed = (x1 - x0) * (z2 - z0) - (z1 - z0) * (x2 - x0)
+        if signed < 0:
+            (x1, z1), (x2, z2) = (x2, z2), (x1, z1)
 
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append([i, j, j + n])
-        faces.append([i, j + n, i + n])
+        base = len(verts_list)
+        verts_list.extend([
+            [x0, y_bottom, z0], [x1, y_bottom, z1], [x2, y_bottom, z2],
+            [x0, y_top, z0],    [x1, y_top, z1],    [x2, y_top, z2],
+        ])
+        # Top (+Y) & Bottom (-Y)
+        faces_list.append([base + 3, base + 5, base + 4])
+        faces_list.append([base + 0, base + 1, base + 2])
 
-    face_arr = np.array(faces, dtype=np.int64)
-    mesh = trimesh.Trimesh(vertices=verts, faces=face_arr, process=False)
+    # Add perimeter side skirt from exterior ring
+    ext = list(poly.exterior.coords)[:-1]
+    if len(ext) >= 3:
+        s_base = len(verts_list)
+        m = len(ext)
+        for x, z in ext:
+            verts_list.append([x, y_bottom, z])
+        for x, z in ext:
+            verts_list.append([x, y_top, z])
+        for i in range(m):
+            j = (i + 1) % m
+            faces_list.append([s_base + i, s_base + j, s_base + j + m])
+            faces_list.append([s_base + i, s_base + j + m, s_base + i + m])
+
+    if not faces_list:
+        return None
+
+    face_arr = np.array(faces_list, dtype=np.int64)
+    mesh = trimesh.Trimesh(vertices=np.array(verts_list, dtype=np.float64), faces=face_arr, process=False)
     mesh.visual.face_colors = np.tile(np.array(rgba, dtype=np.uint8), (len(face_arr), 1))
     return mesh
 

@@ -20,7 +20,7 @@ export const App: React.FC = () => {
   const [furniture, setFurniture] = useState<PlacedFurnitureItem[]>([]);
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('dollhouse');
-  const [wallOpacity, setWallOpacity] = useState<number>(0.88);
+  const [wallOpacity, setWallOpacity] = useState<number>(0.9);
   const [ceilingHeight, setCeilingHeight] = useState<number>(9.0);
   const [showRoomLabels, setShowRoomLabels] = useState<boolean>(true);
   const [showDoorZones, setShowDoorZones] = useState<boolean>(true);
@@ -60,7 +60,6 @@ export const App: React.FC = () => {
     [applyNewAnalysis]
   );
 
-  // Load sample catalog & boot right into the 2BR Corner Apartment 3D demo
   useEffect(() => {
     (async () => {
       try {
@@ -80,7 +79,6 @@ export const App: React.FC = () => {
     })();
   }, [loadSample]);
 
-  // Keyboard shortcuts for selected furniture (R to rotate, Delete/Backspace to remove)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!selectedFurnitureId || !analysis) return;
@@ -247,22 +245,18 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
+    <div className="w-screen h-screen flex flex-col bg-[#0b0c0e] text-[#f4f3ef] overflow-hidden">
       <TopBar
         analysis={analysis}
         viewMode={viewMode}
         wallOpacity={wallOpacity}
         ceilingHeight={ceilingHeight}
-        showRoomLabels={showRoomLabels}
-        showDoorZones={showDoorZones}
         onChangeViewMode={setViewMode}
         onChangeWallOpacity={setWallOpacity}
         onChangeCeilingHeight={(h) => {
           setCeilingHeight(h);
           if (analysis) handleRescale(analysis.pixels_per_foot, h);
         }}
-        onToggleRoomLabels={() => setShowRoomLabels((v) => !v)}
-        onToggleDoorZones={() => setShowDoorZones((v) => !v)}
         onAutoLayout={handleAutoLayout}
       />
 
@@ -289,26 +283,25 @@ export const App: React.FC = () => {
           }}
         />
 
-        {/* Main Viewport */}
         <main className="flex-1 relative min-w-0 h-full">
           {errorMsg && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs shadow-xl">
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-lg bg-rose-950/90 border border-rose-500/50 text-rose-200 text-[12px] shadow-xl">
               {errorMsg}
             </div>
           )}
 
           {isLoading && (
-            <div className="absolute inset-0 z-30 bg-slate-950/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
-              <div className="text-sm font-medium text-slate-200">
-                Extracting walls, openings, room polygons &amp; extruding 3D glTF...
+            <div className="absolute inset-0 z-30 bg-[#0b0c0e]/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2.5">
+              <Loader2 className="w-6 h-6 text-[#d49a6a] animate-spin" />
+              <div className="text-[12px] font-medium text-[#d1d5db]">
+                Running segmentation &amp; extruding 3D glTF...
               </div>
             </div>
           )}
 
           {analysis ? (
             viewMode === 'split' ? (
-              <div className="w-full h-full grid grid-cols-1 lg:grid-cols-2 divide-x divide-slate-800">
+              <div className="w-full h-full grid grid-cols-1 lg:grid-cols-2 divide-x divide-[#1f2228]">
                 <Plan2DView
                   analysis={analysis}
                   furniture={furniture}
@@ -329,6 +322,8 @@ export const App: React.FC = () => {
                   onSelectFurniture={setSelectedFurnitureId}
                   onMoveFurniture={handleMoveFurniture}
                   onTeleportRoom={setActiveTeleportRoom}
+                  onToggleRoomLabels={() => setShowRoomLabels((v) => !v)}
+                  onToggleDoorZones={() => setShowDoorZones((v) => !v)}
                 />
               </div>
             ) : viewMode === 'plan2d' ? (
@@ -353,11 +348,13 @@ export const App: React.FC = () => {
                 onSelectFurniture={setSelectedFurnitureId}
                 onMoveFurniture={handleMoveFurniture}
                 onTeleportRoom={setActiveTeleportRoom}
+                onToggleRoomLabels={() => setShowRoomLabels((v) => !v)}
+                onToggleDoorZones={() => setShowDoorZones((v) => !v)}
               />
             )
           ) : (
             !isLoading && (
-              <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
+              <div className="w-full h-full flex items-center justify-center text-[#7d828d] text-[13px]">
                 Upload a 2D floor plan PDF/image or choose a sample on the left to start.
               </div>
             )
@@ -367,4 +364,5 @@ export const App: React.FC = () => {
     </div>
   );
 };
+
 export default App;

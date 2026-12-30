@@ -2,12 +2,11 @@ import React from 'react';
 import {
   Box,
   Columns,
+  Database,
   Download,
-  Eye,
   Footprints,
   Layers,
-  Sparkles,
-  Database,
+  Wand2,
 } from 'lucide-react';
 import { FloorPlanAnalysis, ViewMode } from '../types';
 
@@ -16,13 +15,9 @@ interface TopBarProps {
   viewMode: ViewMode;
   wallOpacity: number;
   ceilingHeight: number;
-  showRoomLabels: boolean;
-  showDoorZones: boolean;
   onChangeViewMode: (mode: ViewMode) => void;
   onChangeWallOpacity: (val: number) => void;
   onChangeCeilingHeight: (val: number) => void;
-  onToggleRoomLabels: () => void;
-  onToggleDoorZones: () => void;
   onAutoLayout: () => void;
 }
 
@@ -31,70 +26,77 @@ export const TopBar: React.FC<TopBarProps> = ({
   viewMode,
   wallOpacity,
   ceilingHeight,
-  showRoomLabels,
-  showDoorZones,
   onChangeViewMode,
   onChangeWallOpacity,
   onChangeCeilingHeight,
-  onToggleRoomLabels,
-  onToggleDoorZones,
   onAutoLayout,
 }) => {
   const modes: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'dollhouse', label: '3D Dollhouse', icon: <Box className="w-3.5 h-3.5" /> },
-    { id: 'walkthrough', label: '1st-Person Walk', icon: <Footprints className="w-3.5 h-3.5" /> },
-    { id: 'split', label: 'Split 2D + 3D', icon: <Columns className="w-3.5 h-3.5" /> },
-    { id: 'plan2d', label: '2D & Scale', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'dollhouse', label: 'Dollhouse', icon: <Box className="w-3.5 h-3.5" /> },
+    { id: 'walkthrough', label: 'Walkthrough', icon: <Footprints className="w-3.5 h-3.5" /> },
+    { id: 'split', label: 'Split', icon: <Columns className="w-3.5 h-3.5" /> },
+    { id: 'plan2d', label: '2D Plan', icon: <Layers className="w-3.5 h-3.5" /> },
   ];
 
   return (
-    <header className="h-14 px-4 flex items-center justify-between gap-4 bg-slate-900/95 border-b border-slate-800 backdrop-blur-md z-30">
-      {/* Brand Title */}
+    <header className="h-[52px] px-4 flex items-center justify-between gap-3 bg-[#0f1114] border-b border-[#1f2228] z-30 shrink-0">
+      {/* Minimal Architectural Identity */}
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0">
-          <Box className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+        <div className="w-7 h-7 rounded-md bg-[#f4f3ef] text-[#0b0c0e] flex items-center justify-center shrink-0">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <path
+              d="M2.5 2.5H13.5V13.5H2.5V2.5ZM2.5 8.5H8.5V13.5M8.5 2.5V6"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="square"
+            />
+          </svg>
         </div>
-        <div className="truncate">
-          <div className="text-sm font-bold text-white tracking-tight truncate">
-            FloorPlan 3D &amp; Space Optimizer
-          </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-[13px] font-semibold tracking-tight text-[#f4f3ef] whitespace-nowrap">
+            Atelier 3D
+          </span>
           {analysis && (
-            <div className="text-[11px] text-slate-400 truncate">
-              {analysis.title} ·{' '}
-              <span className="text-indigo-400 font-medium">
-                {analysis.total_usable_sqft} usable sq ft
-              </span>{' '}
-              ({analysis.rooms.length} rooms)
-            </div>
+            <>
+              <span className="text-[#2f343d] select-none">/</span>
+              <span className="text-[12px] text-[#9ea3ae] truncate max-w-[160px] xl:max-w-[220px]">
+                {analysis.title}
+              </span>
+              <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded bg-[#181b20] border border-[#262a31] font-mono-num text-[11px] text-[#d49a6a] whitespace-nowrap">
+                {analysis.total_usable_sqft} sq ft
+              </span>
+            </>
           )}
         </div>
       </div>
 
-      {/* View Switcher Pills */}
-      <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-        {modes.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => onChangeViewMode(m.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-              viewMode === m.id
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {m.icon}
-            <span className="hidden md:inline">{m.label}</span>
-          </button>
-        ))}
-      </div>
+      {/* Center Segmented View Switcher */}
+      <nav className="flex items-center bg-[#090a0c] p-0.5 rounded-lg border border-[#1f2228] shrink-0">
+        {modes.map((m) => {
+          const active = viewMode === m.id;
+          return (
+            <button
+              key={m.id}
+              onClick={() => onChangeViewMode(m.id)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors ${
+                active
+                  ? 'bg-[#1c1f26] text-[#f4f3ef] shadow-sm'
+                  : 'text-[#7d828d] hover:text-[#c7cbd4]'
+              }`}
+            >
+              {m.icon}
+              <span>{m.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-      {/* 3D Controls & Exports */}
+      {/* Right Precision Controls & Actions */}
       {analysis && (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {viewMode !== 'walkthrough' && viewMode !== 'plan2d' && (
-            <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-800/70 border border-slate-700/70 text-xs">
-              <Eye className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-slate-400">Walls</span>
+            <div className="hidden 2xl:flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#14171c] border border-[#22262e] text-[11px] whitespace-nowrap">
+              <span className="text-[#7d828d]">Walls</span>
               <input
                 type="range"
                 min={0.2}
@@ -102,76 +104,52 @@ export const TopBar: React.FC<TopBarProps> = ({
                 step={0.05}
                 value={wallOpacity}
                 onChange={(e) => onChangeWallOpacity(parseFloat(e.target.value))}
-                className="w-16 accent-indigo-500"
+                className="w-14 studio-slider"
               />
             </div>
           )}
 
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/70 border border-slate-700/70 text-xs">
-            <span className="text-slate-400">Ceiling</span>
+          <div className="hidden lg:flex items-center gap-1.5 h-[30px] px-2.5 rounded-md bg-[#14171c] border border-[#22262e] text-[11px] leading-none whitespace-nowrap">
+            <span className="text-[#7d828d] leading-none">Ceil</span>
             <select
               value={ceilingHeight}
               onChange={(e) => onChangeCeilingHeight(parseFloat(e.target.value))}
-              className="bg-transparent text-slate-200 font-medium focus:outline-none"
+              className="bg-transparent text-[#e5e7eb] font-mono-num font-medium leading-none focus:outline-none cursor-pointer"
             >
-              <option className="bg-slate-900" value={8}>8 ft</option>
-              <option className="bg-slate-900" value={9}>9 ft</option>
-              <option className="bg-slate-900" value={10}>10 ft</option>
-              <option className="bg-slate-900" value={12}>12 ft</option>
+              <option className="bg-[#121417]" value={8}>8 ft</option>
+              <option className="bg-[#121417]" value={9}>9 ft</option>
+              <option className="bg-[#121417]" value={10}>10 ft</option>
+              <option className="bg-[#121417]" value={12}>12 ft</option>
             </select>
           </div>
 
           <button
-            onClick={onToggleRoomLabels}
-            className={`hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-              showRoomLabels
-                ? 'bg-slate-800 border-slate-600 text-slate-200'
-                : 'bg-slate-900 border-slate-800 text-slate-500'
-            }`}
-            title="Toggle 3D Room Badges"
-          >
-            Labels
-          </button>
-
-          <button
-            onClick={onToggleDoorZones}
-            className={`hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-              showDoorZones
-                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                : 'bg-slate-900 border-slate-800 text-slate-500'
-            }`}
-            title="Show Door Swing Clearance Zones"
-          >
-            Door Zones
-          </button>
-
-          <button
             onClick={onAutoLayout}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#f4f3ef] hover:bg-white text-[#0b0c0e] text-[12px] font-semibold whitespace-nowrap transition-colors"
             title="Auto-place optimal furniture across all rooms"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Wand2 className="w-3.5 h-3.5" />
             Auto-Fit
           </button>
 
           <a
             href={analysis.glb_url}
             download={`${analysis.plan_id}.glb`}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#16191f] hover:bg-[#1f232b] border border-[#262a32] text-[#d1d5db] text-[12px] font-medium whitespace-nowrap transition-colors"
             title="Download 3D glTF (.glb) model"
           >
-            <Download className="w-3.5 h-3.5" />
-            .GLB
+            <Download className="w-3.5 h-3.5 text-[#9ea3ae]" />
+            <span>GLB</span>
           </a>
 
           <a
             href={`/api/plans/${analysis.plan_id}/vertex-jsonl`}
             download={`${analysis.plan_id}_vertex_search.jsonl`}
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition"
-            title="Export structured JSONL for Google Cloud Vertex AI Search ($1,000 GenAI App Builder credit)"
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#16191f] hover:bg-[#1f232b] border border-[#262a32] text-[#d1d5db] text-[12px] font-medium whitespace-nowrap transition-colors"
+            title="Export structured NDJSON for Google Cloud Vertex AI Search"
           >
-            <Database className="w-3.5 h-3.5" />
-            Vertex JSONL
+            <Database className="w-3.5 h-3.5 text-[#d49a6a]" />
+            <span>JSONL</span>
           </a>
         </div>
       )}
