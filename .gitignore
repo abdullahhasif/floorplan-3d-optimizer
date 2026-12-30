@@ -1,0 +1,24 @@
+# Python
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+*.log
+
+# Runtime generated 3D models & images
+backend/generated/
+
+# Trained ONNX weights (>100 MB exceeds GitHub standard file limit; host via GitHub Releases or Hugging Face)
+backend/weights/*.onnx
+backend/weights/*.pt
+backend/weights/*.pth
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
