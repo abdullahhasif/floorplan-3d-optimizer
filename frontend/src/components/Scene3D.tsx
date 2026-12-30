@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Canvas, ThreeEvent } from '@react-three/fiber';
 import { ContactShadows, Grid, Html, OrbitControls } from '@react-three/drei';
 import { DoorOpen, Tag } from 'lucide-react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {
-  FloorPlanAnalysis,
-  OpeningItem,
-  PlacedFurnitureItem,
-  RoomPolygon,
-  WallSegment,
-} from '../types';
+import { FloorPlanAnalysis, PlacedFurnitureItem, RoomPolygon } from '../types';
 import { FurnitureMesh3D } from './FurnitureMesh3D';
+import { WalkthroughHUD } from './WalkthroughHUD';
+import {
+  EnhancedWalkthroughController,
+  PlayerPose,
+  WalkthroughInteriorAtmosphere,
+} from './WalkthroughSystem';
 
 interface Scene3DProps {
   analysis: FloorPlanAnalysis;
@@ -97,152 +97,6 @@ const LoadedArchitecturalGLB: React.FC<{ url: string; wallOpacity: number }> = (
   return <primitive object={sceneObj} />;
 };
 
-const FirstPersonController: React.FC<{
-  enabled: boolean;
-  walls: WallSegment[];
-  openings: OpeningItem[];
-  spawnRoom: RoomPolygon | null;
-}> = ({ enabled, walls, openings, spawnRoom }) => {
-  const { camera, gl } = useThree();
-  const keys = useRef<Record<string, boolean>>({});
-  const yawPitch = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: -0.05 });
-  const isLooking = useRef(false);
-  const lastMouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-
-  const doors = useMemo(() => openings.filter((o) => o.kind === 'door'), [openings]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    camera.rotation.order = 'YXZ';
-    if (spawnRoom) {
-      camera.position.set(spawnRoom.centroid_ft.x, 5.3, spawnRoom.centroid_ft.y);
-    } else {
-      camera.position.set(0, 5.3, 0);
-    }
-    camera.rotation.set(yawPitch.current.pitch, yawPitch.current.yaw, 0, 'YXZ');
-  }, [enabled, spawnRoom, camera]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      keys.current[e.code] = true;
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keys.current[e.code] = false;
-    };
-    const dom = gl.domElement;
-    const onPointerDown = (e: PointerEvent) => {
-      isLooking.current = true;
-      lastMouse.current = { x: e.clientX, y: e.clientY };
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      if (!isLooking.current) return;
-      const dx = e.clientX - lastMouse.current.x;
-      const dy = e.clientY - lastMouse.current.y;
-      lastMouse.current = { x: e.clientX, y: e.clientY };
-      yawPitch.current.yaw -= dx * 0.0042;
-      yawPitch.current.pitch = Math.max(
-        -1.15,
-        Math.min(1.15, yawPitch.current.pitch - dy * 0.0038)
-      );
-      camera.rotation.set(yawPitch.current.pitch, yawPitch.current.yaw, 0, 'YXZ');
-    };
-    const onPointerUp = () => {
-      isLooking.current = false;
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    dom.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      keys.current = {};
-    };
-  }, [enabled, camera, gl]);
-
-  useFrame((_, delta) => {
-    if (!enabled) return;
-    const k = keys.current;
-    const forward = (k['KeyW'] || k['ArrowUp'] ? 1 : 0) - (k['KeyS'] || k['ArrowDown'] ? 1 : 0);
-    const strafe = (k['KeyD'] || k['ArrowRight'] ? 1 : 0) - (k['KeyA'] || k['ArrowLeft'] ? 1 : 0);
-
-    if (k['KeyQ']) {
-      yawPitch.current.yaw += 1.8 * delta;
-      camera.rotation.set(yawPitch.current.pitch, yawPitch.current.yaw, 0, 'YXZ');
-    }
-    if (k['KeyE']) {
-      yawPitch.current.yaw -= 1.8 * delta;
-      camera.rotation.set(yawPitch.current.pitch, yawPitch.current.yaw, 0, 'YXZ');
-    }
-
-    if (forward === 0 && strafe === 0) return;
-
-    const speed = (k['ShiftLeft'] || k['ShiftRight'] ? 15.0 : 9.5) * Math.min(delta, 0.05);
-    const yaw = yawPitch.current.yaw;
-    const fx = -Math.sin(yaw);
-    const fz = -Math.cos(yaw);
-    const rx = Math.cos(yaw);
-    const rz = -Math.sin(yaw);
-
-    let moveX = fx * forward + rx * strafe;
-    let moveZ = fz * forward + rz * strafe;
-    const len = Math.hypot(moveX, moveZ) || 1;
-    moveX = (moveX / len) * speed;
-    moveZ = (moveZ / len) * speed;
-
-    const canStandAt = (nx: number, nz: number) => {
-      for (const d of doors) {
-        if (Math.hypot(nx - d.center_ft.x, nz - d.center_ft.y) <= d.width_ft * 0.52) {
-          return true;
-        }
-      }
-      for (const w of walls) {
-        const dist = pointToSegDist(nx, nz, w.start_ft.x, w.start_ft.y, w.end_ft.x, w.end_ft.y);
-        if (dist < w.thickness_ft * 0.5 + 0.55) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    const curX = camera.position.x;
-    const curZ = camera.position.z;
-    if (canStandAt(curX + moveX, curZ + moveZ)) {
-      camera.position.x = curX + moveX;
-      camera.position.z = curZ + moveZ;
-    } else if (canStandAt(curX + moveX, curZ)) {
-      camera.position.x = curX + moveX;
-    } else if (canStandAt(curX, curZ + moveZ)) {
-      camera.position.z = curZ + moveZ;
-    }
-    camera.position.y = 5.3;
-  });
-
-  return null;
-};
-
-function pointToSegDist(
-  px: number,
-  pz: number,
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number
-): number {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const l2 = dx * dx + dz * dz;
-  if (l2 < 1e-8) return Math.hypot(px - ax, pz - az);
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
-}
-
 export const Scene3D: React.FC<Scene3DProps> = ({
   analysis,
   walkthrough,
@@ -264,6 +118,34 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     offsetZ: number;
   } | null>(null);
 
+  const [eyeHeightFt, setEyeHeightFt] = useState<number>(5.3);
+  const [autoTour, setAutoTour] = useState<boolean>(false);
+  const [spawnTrigger, setSpawnTrigger] = useState<number>(0);
+
+  const spawnRoom = activeTeleportRoom ?? analysis.rooms[0] ?? null;
+  const [playerPose, setPlayerPose] = useState<PlayerPose>(() => ({
+    x: spawnRoom?.centroid_ft.x ?? 0,
+    z: spawnRoom?.centroid_ft.y ?? 0,
+    yaw: 0,
+    currentRoom: spawnRoom,
+  }));
+
+  // Reset walkthrough state cleanly whenever switching modes or loading a new plan
+  useEffect(() => {
+    setAutoTour(false);
+    setSpawnTrigger(0);
+    const first = activeTeleportRoom ?? analysis.rooms[0] ?? null;
+    if (first) {
+      setPlayerPose({
+        x: first.centroid_ft.x,
+        z: first.centroid_ft.y,
+        yaw: 0,
+        currentRoom: first,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkthrough, analysis.plan_id]);
+
   const doors = useMemo(
     () => analysis.openings.filter((o) => o.kind === 'door'),
     [analysis.openings]
@@ -281,7 +163,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     if (dragState) setDragState(null);
   };
 
-  const spawnRoom = activeTeleportRoom ?? analysis.rooms[0] ?? null;
+  const handleJumpToRoom = (room: RoomPolygon) => {
+    setAutoTour(false);
+    onTeleportRoom(room);
+    setSpawnTrigger((c) => c + 1);
+  };
 
   return (
     <div className="relative w-full h-full bg-[#0b0c0e] select-none">
@@ -292,14 +178,18 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           if (!walkthrough) onSelectFurniture(null);
         }}
       >
-        <color attach="background" args={['#0b0c0e']} />
+        {walkthrough ? (
+          <WalkthroughInteriorAtmosphere analysis={analysis} />
+        ) : (
+          <color attach="background" args={['#0b0c0e']} />
+        )}
 
-        {/* Instant Local Architectural Studio Lighting (zero remote HDR delay) */}
-        <ambientLight intensity={0.72} color="#f5f3ee" />
-        <hemisphereLight args={['#eef2f6', '#24272c', 0.65]} />
+        {/* Instant Local Architectural Studio Lighting */}
+        <ambientLight intensity={walkthrough ? 0.52 : 0.72} color="#f5f3ee" />
+        <hemisphereLight args={['#eef2f6', '#24272c', walkthrough ? 0.55 : 0.65]} />
         <directionalLight
           position={[24, 42, 20]}
-          intensity={1.45}
+          intensity={walkthrough ? 1.15 : 1.45}
           color="#fffaf0"
           castShadow
           shadow-mapSize-width={2048}
@@ -312,19 +202,21 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         />
         <directionalLight position={[-22, 24, -18]} intensity={0.45} color="#cbd5e1" />
 
-        {/* Crisp Architectural Drafting Grid */}
-        <Grid
-          position={[0, -0.19, 0]}
-          args={[120, 120]}
-          cellSize={1}
-          cellThickness={0.45}
-          cellColor="#191c22"
-          sectionSize={5}
-          sectionThickness={0.9}
-          sectionColor="#272b33"
-          fadeDistance={85}
-          infiniteGrid
-        />
+        {/* Architectural Drafting Grid (Dollhouse mode only) */}
+        {!walkthrough && (
+          <Grid
+            position={[0, -0.19, 0]}
+            args={[120, 120]}
+            cellSize={1}
+            cellThickness={0.45}
+            cellColor="#191c22"
+            sectionSize={5}
+            sectionThickness={0.9}
+            sectionColor="#272b33"
+            fadeDistance={85}
+            infiniteGrid
+          />
+        )}
 
         {/* Extruded 3D Building (.glb) */}
         <LoadedArchitecturalGLB
@@ -332,8 +224,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           wallOpacity={walkthrough ? 1.0 : wallOpacity}
         />
 
-        {/* Door Swing Clearance Zones */}
+        {/* Door Swing Clearance Zones (Dollhouse mode) */}
         {showDoorZones &&
+          !walkthrough &&
           doors.map((door) => {
             const radius = Math.max(door.width_ft * 0.88, 2.5);
             return (
@@ -360,7 +253,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           />
         ))}
 
-        {/* Floor Drag Plane */}
+        {/* Floor Drag Plane (Dollhouse mode) */}
         {dragState && !walkthrough && (
           <mesh
             position={[0, 0.09, 0]}
@@ -373,7 +266,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           </mesh>
         )}
 
-        {/* Minimal Floating Room Micro-Tags */}
+        {/* Minimal Floating Room Micro-Tags (Dollhouse mode) */}
         {showRoomLabels &&
           !walkthrough &&
           analysis.rooms.map((room) => (
@@ -405,51 +298,41 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             target={[0, 1.5, 0]}
           />
         ) : (
-          <FirstPersonController
-            enabled={walkthrough}
-            walls={analysis.walls}
-            openings={analysis.openings}
+          <EnhancedWalkthroughController
+            analysis={analysis}
             spawnRoom={spawnRoom}
+            spawnTrigger={spawnTrigger}
+            eyeHeightFt={eyeHeightFt}
+            autoTour={autoTour}
+            onStopAutoTour={() => setAutoTour(false)}
+            onPoseUpdate={setPlayerPose}
           />
         )}
 
-        <ContactShadows
-          position={[0, -0.18, 0]}
-          opacity={0.45}
-          scale={80}
-          blur={2.2}
-          far={20}
-        />
+        {!walkthrough && (
+          <ContactShadows
+            position={[0, -0.18, 0]}
+            opacity={0.45}
+            scale={80}
+            blur={2.2}
+            far={20}
+          />
+        )}
       </Canvas>
 
-      {/* Bottom Viewport HUD */}
+      {/* HUD Overlays */}
       {walkthrough ? (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20">
-          <div className="flex flex-wrap items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f1114]/90 border border-[#262a32] backdrop-blur-md shadow-2xl">
-            <span className="text-[11px] text-[#7d828d] px-1.5">Room</span>
-            {analysis.rooms.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => onTeleportRoom(r)}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  spawnRoom?.id === r.id
-                    ? 'bg-[#f4f3ef] text-[#0b0c0e]'
-                    : 'text-[#b5bac4] hover:bg-[#1d2026]'
-                }`}
-              >
-                {r.name}
-              </button>
-            ))}
-          </div>
-          <div className="px-3 py-1 rounded-full bg-[#0f1114]/80 border border-[#1f2228] text-[11px] text-[#8b909a]">
-            <span className="text-[#f4f3ef] font-medium">WASD / Arrows</span> walk ·{' '}
-            <span className="text-[#f4f3ef] font-medium">Drag</span> look ·{' '}
-            <span className="text-[#f4f3ef] font-medium">Shift</span> sprint
-          </div>
-        </div>
+        <WalkthroughHUD
+          analysis={analysis}
+          pose={playerPose}
+          eyeHeightFt={eyeHeightFt}
+          autoTour={autoTour}
+          onToggleEyeHeight={() => setEyeHeightFt((h) => (h > 4.5 ? 3.8 : 5.3))}
+          onToggleAutoTour={() => setAutoTour((v) => !v)}
+          onJumpToRoom={handleJumpToRoom}
+        />
       ) : (
         <>
-          {/* Subtle Bottom-Left Legend */}
           <div className="absolute bottom-3.5 left-4 px-3 py-1.5 rounded-md bg-[#0f1114]/80 border border-[#1f2228] backdrop-blur-sm text-[11px] text-[#7d828d] pointer-events-none">
             Drag furniture to test fit · <span className="text-emerald-400">Fits</span> ·{' '}
             <span className="text-amber-400">&lt;24&quot;</span> ·{' '}
@@ -457,7 +340,6 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             <span className="text-[#c7cbd4]">R</span> rotate
           </div>
 
-          {/* Floating Viewport Display Toggles (keeps TopBar clean) */}
           <div className="absolute bottom-3.5 right-4 flex items-center gap-1.5 z-20">
             <button
               onClick={onToggleRoomLabels}

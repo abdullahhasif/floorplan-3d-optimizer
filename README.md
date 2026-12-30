@@ -1,6 +1,8 @@
-# FloorPlan PDF-to-3D Walkthrough & Space Optimizer
+# Atelier 3D — Floor Plan PDF-to-3D Walkthrough & Space Optimizer
 
 End-to-end architectural floor plan analyzer that converts **2D Floor Plan PDFs or Images** into **interactive 3D glTF (`.glb`) walkthroughs**, calculates **true usable square footage per room** (subtracting door-swing clearance zones & wall margins), checks **real-time furniture fit & 24" walkway clearance**, and exports **Vertex AI Search `.jsonl`** records for Google Cloud **GenAI App Builder**.
+
+- **Pre-Trained CubiCasa5k SegFormer-B2 ONNX Weights (`v1.0.0`):** [Download `cubicasa_segformer.onnx`](https://github.com/abdullahhasif/floorplan-3d-optimizer/releases/tag/v1.0.0)
 
 ---
 
@@ -41,12 +43,10 @@ Open **http://localhost:5173** in your browser.
 
 ---
 
-## Upgrading to GPU-Trained CubiCasa5k Weights (`A100` / `L4`)
+## Pre-Trained or Custom GPU-Trained CubiCasa5k Weights (`A100` / `L4`)
 
-1. Upload `notebooks/cubicasa5k_segformer_training.ipynb` to **Google Colab** and select an **A100 GPU** or **L4 GPU** runtime.
-2. Run all cells to train `SegFormer-B2` on CubiCasa5k and download `cubicasa_segformer.onnx`.
-3. Place the exported file at:
-   ```text
-   backend/weights/cubicasa_segformer.onnx
-   ```
-4. The backend automatically detects and activates `segformer_onnx` on the next request.
+- **Quick Download (Pre-Trained):** Download `cubicasa_segformer.onnx` from the [**`v1.0.0` Release**](https://github.com/abdullahhasif/floorplan-3d-optimizer/releases/tag/v1.0.0) and place it inside `backend/weights/cubicasa_segformer.onnx`.
+- **Train From Scratch on Colab:**
+  1. Upload `notebooks/cubicasa5k_segformer_training.ipynb` to **Google Colab** and select an **A100 GPU** or **L4 GPU** runtime.
+  2. Run all cells to train `SegFormer-B2` on CubiCasa5k and download `cubicasa_segformer.onnx`.
+  3. Place the exported file at `backend/weights/cubicasa_segformer.onnx` — the backend activates `segformer_onnx` automatically.
